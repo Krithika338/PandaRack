@@ -30,7 +30,7 @@ export const CoolPandaSVG: React.FC<CoolPandaSVGProps> = ({ mood, onTap, size = 
       type="button"
       onClick={onTap}
       aria-label="Interact with cool panda mascot"
-      className={`group relative mx-auto flex items-center justify-center rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 active:scale-95 transition-transform duration-150 cursor-pointer ${dimensionClass}`}
+      className={`electron-no-drag group relative mx-auto flex items-center justify-center rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 active:scale-95 transition-transform duration-150 cursor-pointer ${dimensionClass}`}
     >
       {/* Soft pastel aura behind panda */}
       <div

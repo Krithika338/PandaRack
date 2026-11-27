@@ -8,13 +8,21 @@
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
   }
 
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   html.dark body {
     letter-spacing: 0.01em;
+  }
+
+  html.electron-widget,
+  html.electron-widget body {
+    background: transparent !important;
   }
 
   h1, h2, h3, .font-display {
@@ -26,6 +34,85 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Electron frameless window drag regions */
+.electron-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.electron-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Mobile & Tablet default (adaptive width, no fixed desktop dimensions) */
+.widget-viewport {
+  min-height: 100dvh;
+  width: 100%;
+  padding: 0.75rem;
+}
+
+.widget-shell {
+  width: min(100%, 296px);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+@media (min-width: 640px) {
+  .widget-viewport {
+    padding: 1.25rem;
+  }
+
+  .widget-shell {
+    width: min(100%, 320px);
+  }
+}
+
+/* Desktop compact widget (~350 x 450) when pointer is mouse/trackpad */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .widget-shell {
+    width: 350px;
+    min-height: 450px;
+  }
+}
+
+/* Resized desktop browser / PWA window (~350 x 450) fills window edge-to-edge without blank space */
+@media (max-width: 520px) and (hover: hover) and (pointer: fine) {
+  .widget-viewport {
+    padding: 0;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+
+  .widget-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border-width: 0;
+  }
+}
+
+/* Electron frameless transparent widget window (~350 x 450) keeps rounded corners over transparent OS background */
+html.electron-widget .widget-viewport {
+  padding: 0;
+  background: transparent !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+
+html.electron-widget .widget-shell {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  height: 100vh;
+  border-radius: 1.5rem;
+  border-width: 1px;
 }
 
 @keyframes panda-breathe {
