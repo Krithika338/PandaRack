@@ -17,16 +17,56 @@ export function addDays(date: Date, delta: number): Date {
   return copy;
 }
 
-export function getDefaultState(): TrackerState {
-  const prefersDark =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches;
+export function isIstDarkTime(now: Date = new Date()): boolean {
+  const istMs = now.getTime() + 330 * 60 * 1000;
+  const istHour = new Date(istMs).getUTCHours();
+  return istHour >= 18 || istHour < 6;
+}
 
+export function getTimeLeftToday(now: Date = new Date()): {
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalMs: number;
+  label: string;
+} {
+  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const totalMs = Math.max(0, endOfDay.getTime() - now.getTime());
+  const totalSec = Math.floor(totalMs / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  const label = hours > 0 ? `${hh}h ${mm}m` : `${mm}m ${ss}s`;
+
+  return { hours, minutes, seconds, totalMs, label };
+}
+
+export function hasMissedStreak(
+  dailyLogs: Record<string, DayLog>,
+  currentStreak: number,
+  bestStreak: number,
+  today: Date = new Date()
+): boolean {
+  const todayKey = getLocalDateKey(today);
+  if (dailyLogs[todayKey]?.completed || (dailyLogs[todayKey]?.solvedCount ?? 0) > 0) {
+    return false;
+  }
+  if (currentStreak > 0) return false;
+  const yesterdayKey = getLocalDateKey(addDays(today, -1));
+  const hadPastActivity = bestStreak > 0 || Object.keys(dailyLogs).length > 0;
+  return hadPastActivity && !dailyLogs[yesterdayKey]?.completed;
+}
+
+export function getDefaultState(): TrackerState {
   return {
     dailyGoal: 2,
     skillrackUrl: DEFAULT_SKILLRACK_URL,
-    theme: prefersDark ? 'dark' : 'light',
+    theme: isIstDarkTime() ? 'dark' : 'light',
+    autoTheme: true,
     layoutMode: 'compact',
     widgetCorner: 'bottom-right',
     soundEnabled: true,

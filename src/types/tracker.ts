@@ -1,4 +1,14 @@
-export type PandaMood = 'idle' | 'focusing' | 'excited' | 'celebrating' | 'sleepy' | 'wiggling';
+export type PandaMood =
+  | 'idle'
+  | 'focusing'
+  | 'excited'
+  | 'celebrating'
+  | 'happy'
+  | 'anxious'
+  | 'sad'
+  | 'sitting'
+  | 'sleepy'
+  | 'wiggling';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -24,6 +34,7 @@ export interface TrackerState {
   dailyGoal: number;
   skillrackUrl: string;
   theme: ThemeMode;
+  autoTheme?: boolean;
   layoutMode: LayoutMode;
   widgetCorner: WidgetCorner;
   soundEnabled: boolean;

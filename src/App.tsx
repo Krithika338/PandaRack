@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
+  Clock,
   ExternalLink,
   Flame,
   Minus,
@@ -26,6 +27,9 @@ import {
   computeStreaks,
   getDefaultState,
   getLocalDateKey,
+  getTimeLeftToday,
+  hasMissedStreak,
+  isIstDarkTime,
   loadTrackerState,
   playCelebrationChime,
   saveTrackerState,
@@ -47,21 +51,37 @@ const CORNER_LABELS: Record<WidgetCorner, string> = {
   'top-left': 'Top left corner',
 };
 
+const ROAM_POSITIONS = [-14, 0, 14, 0];
+
 export default function App() {
-  const [state, setState] = useState<TrackerState>(() => loadTrackerState());
+  const [state, setState] = useState<TrackerState>(() => {
+    const loaded = loadTrackerState();
+    const shouldAuto = loaded.autoTheme !== false;
+    return {
+      ...loaded,
+      autoTheme: shouldAuto,
+      theme: shouldAuto ? (isIstDarkTime() ? 'dark' : 'light') : loaded.theme,
+    };
+  });
+
   const [transientMood, setTransientMood] = useState<PandaMood | null>(null);
   const [quipState, setQuipState] = useState<{ text: string; index: number }>(() => pickQuip('idle'));
   const [confettiKey, setConfettiKey] = useState(0);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isElectron, setIsElectron] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
+  const [roamIndex, setRoamIndex] = useState(1);
+  const [now, setNow] = useState(() => new Date());
+
   const moodTimeoutRef = useRef<number | null>(null);
+  const lastHourlyActionRef = useRef<string>('');
+  const lastIstNightRef = useRef<boolean>(isIstDarkTime());
 
   useEffect(() => {
     saveTrackerState(state);
   }, [state]);
 
-  // Detect Electron frameless environment and sync transparent widget root class
+  // Detect Electron frameless environment
   useEffect(() => {
     const api = window.electronAPI;
     const detected = Boolean(
@@ -79,6 +99,7 @@ export default function App() {
     };
   }, []);
 
+  // Sync Tailwind .dark class on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (state.theme === 'dark') {
@@ -88,34 +109,32 @@ export default function App() {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', state.theme === 'dark' ? '#0F172A' : '#F2FBF9');
+      metaTheme.setAttribute('content', state.theme === 'dark' ? '#1E2F40' : '#EBFBF5');
     }
   }, [state.theme]);
 
-  const todayKey = getLocalDateKey();
+  const todayKey = getLocalDateKey(now);
   const todayLog = state.dailyLogs[todayKey];
   const todaySolved = todayLog?.solvedCount ?? 0;
   const todayCompleted = Boolean(todayLog?.completed);
 
   const streaks = useMemo(
-    () => computeStreaks(state.dailyLogs, state.bestStreak),
-    [state.dailyLogs, state.bestStreak]
+    () => computeStreaks(state.dailyLogs, state.bestStreak, now),
+    [state.dailyLogs, state.bestStreak, now]
   );
+
+  const missedStreak = useMemo(
+    () => hasMissedStreak(state.dailyLogs, streaks.currentStreak, state.bestStreak, now),
+    [state.dailyLogs, streaks.currentStreak, state.bestStreak, now]
+  );
+
+  const timeLeft = useMemo(() => getTimeLeftToday(now), [now]);
 
   useEffect(() => {
     if (streaks.bestStreak > state.bestStreak) {
       setState((prev) => ({ ...prev, bestStreak: streaks.bestStreak }));
     }
   }, [streaks.bestStreak, state.bestStreak]);
-
-  const activeMood: PandaMood = useMemo(() => {
-    if (transientMood) return transientMood;
-    const hour = new Date().getHours();
-    if (todayCompleted && (state.theme === 'dark' || hour >= 21 || hour < 5)) {
-      return 'sleepy';
-    }
-    return 'idle';
-  }, [transientMood, todayCompleted, state.theme]);
 
   const triggerTransientMood = useCallback((mood: PandaMood, durationMs: number) => {
     if (moodTimeoutRef.current) {
@@ -136,6 +155,64 @@ export default function App() {
       }
     };
   }, []);
+
+  // Clock tick: updates countdown timer, triggers 6pm IST auto-dark / 6am IST auto-light, and runs 1 action per hour
+  useEffect(() => {
+    const runTick = () => {
+      const current = new Date();
+      setNow(current);
+
+      // 1. Auto theme switch at 6:00 PM IST (and back to light at 6:00 AM IST)
+      const istNight = isIstDarkTime(current);
+      if (istNight !== lastIstNightRef.current) {
+        lastIstNightRef.current = istNight;
+        setState((prev) => ({
+          ...prev,
+          autoTheme: true,
+          theme: istNight ? 'dark' : 'light',
+        }));
+      }
+
+      // 2. Hourly panda action (moves/interacts or sits to relax once per hour)
+      const hourStamp = `${getLocalDateKey(current)}-${current.getHours()}`;
+      if (lastHourlyActionRef.current !== hourStamp) {
+        const isInitialMount = lastHourlyActionRef.current === '';
+        lastHourlyActionRef.current = hourStamp;
+        if (!isInitialMount) {
+          setRoamIndex((i) => (i + 1) % ROAM_POSITIONS.length);
+          const actionRoll = current.getHours() % 2 === 0 ? 'sitting' : 'wiggling';
+          triggerTransientMood(actionRoll, actionRoll === 'sitting' ? 14000 : 1200);
+        }
+      }
+    };
+
+    runTick();
+    const intervalMs = timeLeft.hours < 1 ? 1000 : 15000;
+    const timer = window.setInterval(runTick, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [timeLeft.hours, triggerTransientMood]);
+
+  // Ambient expression based on completion, anxious pending state, or missed streak
+  const ambientMood: PandaMood = useMemo(() => {
+    if (todayCompleted) {
+      return state.theme === 'dark' && now.getHours() >= 22 ? 'sleepy' : 'happy';
+    }
+    if (missedStreak) {
+      return 'sad';
+    }
+    return 'anxious';
+  }, [todayCompleted, missedStreak, state.theme, now]);
+
+  const activeMood = transientMood ?? ambientMood;
+
+  // Keep ambient quip fresh when mood switches naturally
+  const prevAmbientRef = useRef<PandaMood>(ambientMood);
+  useEffect(() => {
+    if (prevAmbientRef.current !== ambientMood && !transientMood) {
+      prevAmbientRef.current = ambientMood;
+      setQuipState(pickQuip(ambientMood));
+    }
+  }, [ambientMood, transientMood]);
 
   const handleMarkNotified = useCallback((dateKey: string) => {
     setState((prev) => ({
@@ -158,7 +235,10 @@ export default function App() {
     onMarkNotified: handleMarkNotified,
   });
 
+  // Interactive tap: panda moves left/center/right and alternates between wiggle & sitting/relaxing!
   const handleTapPanda = () => {
+    setRoamIndex((i) => (i + 1) % ROAM_POSITIONS.length);
+
     if (transientMood === 'celebrating') {
       setQuipState((prev) => pickQuip('celebrating', prev.index));
       return;
@@ -167,15 +247,16 @@ export default function App() {
       setQuipState((prev) => pickQuip('excited', prev.index));
       return;
     }
-    if (moodTimeoutRef.current) {
-      window.clearTimeout(moodTimeoutRef.current);
+    if (transientMood === 'sitting') {
+      triggerTransientMood('wiggling', 750);
+      return;
     }
-    setTransientMood('wiggling');
-    setQuipState((prev) => pickQuip('wiggling', prev.index));
-    moodTimeoutRef.current = window.setTimeout(() => {
-      setTransientMood(null);
-      moodTimeoutRef.current = null;
-    }, 650);
+    // Every 3rd tap lets him sit & relax; other taps make him wiggle & react
+    if (roamIndex % 3 === 1) {
+      triggerTransientMood('sitting', 8000);
+    } else {
+      triggerTransientMood('wiggling', 750);
+    }
   };
 
   const handleIncrementSolved = () => {
@@ -212,7 +293,7 @@ export default function App() {
           triggerTransientMood('celebrating', 3200);
         }, 1200);
       } else {
-        triggerTransientMood('celebrating', 3800);
+        triggerTransientMood('celebrating', 3600);
       }
     } else if (isFirstSolvedToday) {
       triggerTransientMood('excited', 2800);
@@ -252,6 +333,14 @@ export default function App() {
     });
   };
 
+  const handleToggleTheme = () => {
+    setState((prev) => ({
+      ...prev,
+      autoTheme: false,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
+  };
+
   const handleToggleAlwaysOnTop = async () => {
     if (!window.electronAPI?.toggleAlwaysOnTop) return;
     const next = await window.electronAPI.toggleAlwaysOnTop();
@@ -269,8 +358,8 @@ export default function App() {
     return sendNotification(
       'PandaRack Check-In',
       streaks.currentStreak > 0
-        ? `${streaks.currentStreak}-day streak active. Ready for a quick Skillrack solve?`
-        : 'Shades on! Ready to knock out today’s Skillrack goal?'
+        ? `${streaks.currentStreak}-day streak active. ${timeLeft.label} left today!`
+        : `Time for a quick Skillrack solve! ${timeLeft.label} left today.`
     );
   };
 
@@ -310,6 +399,7 @@ export default function App() {
     setState((prev) => ({
       ...fresh,
       theme: prev.theme,
+      autoTheme: prev.autoTheme,
       widgetCorner: prev.widgetCorner,
     }));
     setTransientMood(null);
@@ -317,23 +407,22 @@ export default function App() {
   };
 
   const corner = state.widgetCorner || 'bottom-right';
-  const remainingToday = Math.max(0, state.dailyGoal - todaySolved);
 
   return (
     <div
-      className={`widget-viewport flex bg-gradient-to-br from-[#EAFBF6] via-[#F2FBF9] to-[#E6F4FE] dark:from-[#0B1322] dark:via-[#0F172A] dark:to-[#111E33] text-slate-900 dark:text-slate-100 transition-colors duration-200 ${CORNER_CLASSES[corner]}`}
+      className={`widget-viewport bg-pastel-radial flex text-slate-900 dark:text-slate-100 transition-colors duration-300 ${CORNER_CLASSES[corner]}`}
     >
       <ConfettiBurst triggerKey={confettiKey} />
       <OfflineIndicator />
 
-      {/* Responsive Widget Card: ~350x450 on desktop / frameless Electron, adaptive on mobile/tablet */}
+      {/* Compact 270x320 Desktop / Adaptive Mobile Widget */}
       <section
         aria-label="PandaRack Skillrack Widget"
-        className="widget-shell rounded-3xl bg-white/95 dark:bg-[#172334]/95 border border-teal-200/80 dark:border-slate-800 shadow-lg shadow-teal-900/5 dark:shadow-black/30 p-3.5 md:p-4 gap-3"
+        className="widget-shell bg-pastel-radial rounded-[20px] border border-lime-500/45 dark:border-lime-300/30 shadow-lg shadow-lime-950/10 dark:shadow-black/35 p-2.5 gap-1.5"
       >
-        {/* Slim Draggable Widget Header */}
-        <div className="electron-drag flex items-center justify-between gap-1 select-none">
-          <span className="font-display text-sm md:text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-slate-100 pl-1 whitespace-nowrap">
+        {/* Slim Draggable Header */}
+        <div className="electron-drag flex items-center justify-between gap-1 h-7 select-none">
+          <span className="font-display text-xs font-extrabold tracking-tight text-slate-900 dark:text-white pl-1 whitespace-nowrap">
             PandaRack
           </span>
 
@@ -344,10 +433,10 @@ export default function App() {
                 onClick={handleToggleAlwaysOnTop}
                 title={alwaysOnTop ? 'Unpin from top' : 'Pin always on top'}
                 aria-label={alwaysOnTop ? 'Unpin always on top' : 'Pin always on top'}
-                className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+                className={`min-h-[32px] min-w-[28px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded-lg hover:bg-white/50 dark:hover:bg-white/10 transition-colors cursor-pointer ${
                   alwaysOnTop
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-300'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-slate-600 dark:text-slate-200'
                 }`}
               >
                 {alwaysOnTop ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
@@ -358,22 +447,17 @@ export default function App() {
                 onClick={handleCycleCorner}
                 title={`Move widget (${CORNER_LABELS[corner]})`}
                 aria-label={`Move widget corner, currently ${CORNER_LABELS[corner]}`}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="min-h-[32px] min-w-[28px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <Move className="w-3.5 h-3.5" />
               </button>
             )}
             <button
               type="button"
-              onClick={() =>
-                setState((prev) => ({
-                  ...prev,
-                  theme: prev.theme === 'dark' ? 'light' : 'dark',
-                }))
-              }
+              onClick={handleToggleTheme}
               aria-label={state.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={state.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Toggle theme (auto dark at 6 PM IST)"
+              className="min-h-[32px] min-w-[28px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 transition-colors cursor-pointer"
             >
               {state.theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
@@ -382,10 +466,10 @@ export default function App() {
               onClick={() => setIsSheetOpen(true)}
               aria-label="Reminders and goal settings"
               title="Reminders & goal"
-              className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+              className={`min-h-[32px] min-w-[28px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded-lg hover:bg-white/50 dark:hover:bg-white/10 transition-colors cursor-pointer ${
                 state.reminder.enabled
-                  ? 'text-sky-600 dark:text-sky-400'
-                  : 'text-slate-500 dark:text-slate-300'
+                  ? 'text-sky-700 dark:text-sky-300'
+                  : 'text-slate-700 dark:text-slate-200'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
@@ -397,7 +481,7 @@ export default function App() {
                   onClick={() => window.electronAPI?.minimize()}
                   aria-label="Minimize widget"
                   title="Minimize"
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="min-h-[28px] min-w-[26px] flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -406,7 +490,7 @@ export default function App() {
                   onClick={() => window.electronAPI?.close()}
                   aria-label="Close widget"
                   title="Close"
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                  className="min-h-[28px] min-w-[26px] flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-rose-500/20 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -417,37 +501,42 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mascot & Crisp Quip — expands proportionally to fill desktop 350x450 height */}
-        <div className="electron-drag flex-1 flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-[#DCF9EF] via-[#E8FAF6] to-[#DCF1FE] dark:from-slate-800/80 dark:to-sky-950/50 border border-teal-100/80 dark:border-slate-700/60 px-3 py-2.5 md:py-4 text-center">
-          {!isElectron && (
-            <div className="md:hidden">
-              <CoolPandaSVG mood={activeMood} onTap={handleTapPanda} size="sm" />
-            </div>
-          )}
-          <div className={isElectron ? 'block' : 'hidden md:block'}>
-            <CoolPandaSVG mood={activeMood} onTap={handleTapPanda} size="md" />
-          </div>
-          <p className="mt-1.5 font-display text-xs md:text-[13px] font-bold text-slate-800 dark:text-slate-100 leading-snug px-1">
+        {/* Compact Interactive Panda Stage */}
+        <div className="electron-drag stage-pastel-radial flex flex-col items-center justify-center rounded-2xl border border-lime-400/35 dark:border-lime-300/20 px-2 py-1 text-center overflow-hidden">
+          <CoolPandaSVG
+            mood={activeMood}
+            onTap={handleTapPanda}
+            size="xs"
+            roamOffset={ROAM_POSITIONS[roamIndex]}
+          />
+          <p className="mt-0.5 font-display text-[10.5px] font-bold text-slate-800 dark:text-slate-100 leading-tight px-1 line-clamp-1">
             “{quipState.text}”
           </p>
         </div>
 
-        {/* Streak & Daily Progress Row */}
-        <div className="electron-no-drag flex items-center justify-between gap-2.5 px-0.5">
+        {/* Prominent Streak, Progress Ring & Countdown Timer */}
+        <div className="electron-no-drag flex-1 flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl bg-white/65 dark:bg-white/12 border border-lime-500/30 dark:border-lime-300/20">
           <div className="flex items-center gap-2.5 min-w-0">
-            <GoalProgressRing solved={todaySolved} goal={state.dailyGoal} size={54} />
+            <GoalProgressRing solved={todaySolved} goal={state.dailyGoal} size={52} />
             <div className="min-w-0">
-              <div className="flex items-center gap-1 text-sm md:text-[15px] font-bold text-slate-900 dark:text-slate-100">
-                <Flame className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
-                <span className="font-mono-num">
-                  {streaks.currentStreak}d streak
+              <div className="flex items-baseline gap-1 leading-none whitespace-nowrap">
+                <Flame className="w-5 h-5 text-emerald-600 dark:text-lime-300 shrink-0 self-center" />
+                <span className="font-mono-num text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {streaks.currentStreak}
+                </span>
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  d
+                </span>
+                <span className="ml-1 text-[10.5px] font-medium text-slate-500 dark:text-slate-300">
+                  · Best {streaks.bestStreak}d
                 </span>
               </div>
-              <p className="text-[11px] md:text-xs text-slate-500 dark:text-slate-400 truncate">
-                {todayCompleted ? 'Goal done' : `${remainingToday} left`}
-                <span aria-hidden="true"> · </span>
-                <span className="font-mono-num">Best {streaks.bestStreak}d</span>
-              </p>
+              <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+                <Clock className="w-3 h-3 text-sky-700 dark:text-sky-300 shrink-0" />
+                <span className="font-mono-num">
+                  {todayCompleted ? `Done · ${timeLeft.label}` : `${timeLeft.label} left`}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -457,32 +546,32 @@ export default function App() {
               onClick={handleDecrementSolved}
               aria-label="Subtract one solved problem"
               title="Undo 1"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-teal-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              className="min-h-[36px] min-w-[30px] flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-200 hover:bg-white/75 dark:hover:bg-white/15 transition-colors cursor-pointer shrink-0"
             >
-              <Minus className="w-3.5 h-3.5" />
+              <Minus className="w-4 h-4" />
             </button>
           )}
         </div>
 
         {/* Quick Actions */}
-        <div className="electron-no-drag grid grid-cols-2 gap-2">
+        <div className="electron-no-drag grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={handleOpenSkillrack}
-            className="min-h-[44px] px-2.5 py-2 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/90 dark:bg-slate-800 hover:bg-sky-100 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 text-xs md:text-[13px] font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="min-h-[40px] md:min-h-[36px] px-2 py-1.5 rounded-xl border border-sky-300/70 dark:border-sky-300/30 bg-white/75 dark:bg-white/15 hover:bg-white dark:hover:bg-white/25 text-sky-800 dark:text-sky-100 text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <span>Skillrack</span>
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            <ExternalLink className="w-3 h-3 shrink-0" />
           </button>
           <button
             type="button"
             onClick={handleIncrementSolved}
-            className="min-h-[44px] px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 dark:bg-emerald-400 dark:hover:bg-emerald-300 text-white dark:text-slate-950 text-xs md:text-[13px] font-bold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 active:scale-[0.98] transition-all cursor-pointer"
+            className="min-h-[40px] md:min-h-[36px] px-2 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-400 dark:hover:bg-emerald-300 text-white dark:text-slate-950 text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 active:scale-[0.98] transition-all cursor-pointer"
           >
             {todayCompleted ? (
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <Sparkles className="w-3 h-3 shrink-0" />
             ) : (
-              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <Plus className="w-3 h-3 shrink-0" />
             )}
             <span>{todayCompleted ? 'Extra (+1)' : '+1 Solved'}</span>
           </button>

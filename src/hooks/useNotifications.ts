@@ -57,8 +57,8 @@ export function useNotifications({
 
       const options: NotificationOptions = {
         body,
-        icon: '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
+        icon: './pwa-192x192.png',
+        badge: './pwa-192x192.png',
         tag: 'pandarack-daily-reminder',
       };
 
