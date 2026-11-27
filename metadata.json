@@ -1,0 +1,6 @@
+{
+  "name": "PandaRack",
+  "description": "A calming pastel Skillrack coding streak widget with a cool shaded panda mascot, confetti celebrations, dark mode, and mobile PWA reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

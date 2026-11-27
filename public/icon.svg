@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="40" y1="32" x2="472" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8F4E8"/>
+      <stop offset="100%" stop-color="#C7EAFB"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+  <!-- Sparkle -->
+  <path d="M394 128C398 144 402 148 418 152C402 156 398 160 394 176C390 160 386 156 370 152C386 148 390 144 394 128Z" fill="#FBBF24" stroke="#1F1815" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Legs -->
+  <path d="M180 390L184 446C184 452 222 452 224 444L226 410H264L266 444C268 452 308 452 310 444L314 390Z" fill="#1D1A19" stroke="#141110" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Cream Belly -->
+  <path d="M178 370C178 396 212 414 252 414C292 414 322 396 322 370Z" fill="#F7F3E6" stroke="#1F1815" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Brown Hoodie -->
+  <path d="M158 242C144 256 150 282 170 292C198 304 304 304 328 286C346 272 344 246 328 238Z" fill="#8E6B4E" stroke="#1F1815" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M168 282C160 314 162 356 176 376C208 386 292 386 322 374C334 354 336 312 326 280Z" fill="#8E6B4E" stroke="#1F1815" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Crossed Arms -->
+  <path d="M316 284C346 298 348 326 316 342C286 356 232 352 204 332" fill="#8E6B4E" stroke="#1F1815" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M172 284C154 308 162 340 194 350C228 360 280 344 304 322C312 314 304 300 286 306C262 312 228 314 204 308" fill="#8E6B4E" stroke="#1F1815" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Ears -->
+  <circle cx="152" cy="146" r="32" fill="#1D1A19" stroke="#141110" stroke-width="7"/>
+  <circle cx="304" cy="118" r="32" fill="#1D1A19" stroke="#141110" stroke-width="7"/>
+  <!-- Head -->
+  <path d="M152 202C146 150 186 114 242 112C298 110 340 144 342 196C344 246 306 284 250 286C194 288 156 252 152 202Z" fill="#F7F3E6" stroke="#1F1815" stroke-width="8"/>
+  <!-- Shades -->
+  <path d="M162 186C162 179 168 175 178 175H228C237 175 244 182 242 192C240 216 224 232 198 232C174 232 162 214 162 186Z" fill="#121214" stroke="#141110" stroke-width="7"/>
+  <path d="M262 182C260 171 266 164 276 164H324C332 164 338 169 338 176C338 202 324 218 300 220C276 222 264 206 262 182Z" fill="#121214" stroke="#141110" stroke-width="7"/>
+  <path d="M236 182L268 178" stroke="#141110" stroke-width="10" stroke-linecap="round"/>
+  <path d="M178 174L204 228" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.22"/>
+  <path d="M276 164L302 218" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.22"/>
+  <!-- Nose & Happy Smile -->
+  <ellipse cx="260" cy="224" rx="9" ry="6" fill="#1F1815"/>
+  <path d="M240 237C245 248 255 248 260 238C265 248 275 247 280 235" stroke="#1F1815" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

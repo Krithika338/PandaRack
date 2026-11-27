@@ -1,0 +1,375 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  html.dark body {
+    letter-spacing: 0.01em;
+  }
+
+  html.electron-widget,
+  html.electron-widget body {
+    background: transparent !important;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Light green + sky blue radial backgrounds: lighter center, richer edges with lime green edge tint */
+.bg-pastel-radial {
+  background:
+    radial-gradient(circle at 88% 88%, rgba(163, 230, 53, 0.34) 0%, transparent 48%),
+    radial-gradient(circle at 12% 12%, rgba(163, 230, 53, 0.28) 0%, transparent 45%),
+    radial-gradient(
+      circle at 50% 45%,
+      #f8fffb 0%,
+      #dff9ee 46%,
+      #95e2c9 76%,
+      #74c7ec 92%,
+      #9be663 100%
+    );
+}
+
+.dark .bg-pastel-radial {
+  background:
+    radial-gradient(circle at 88% 88%, rgba(163, 230, 53, 0.18) 0%, transparent 48%),
+    radial-gradient(circle at 12% 12%, rgba(132, 204, 22, 0.16) 0%, transparent 45%),
+    radial-gradient(
+      circle at 50% 45%,
+      #425f75 0%,
+      #31495d 52%,
+      #213847 84%,
+      #1a3330 100%
+    );
+}
+
+.stage-pastel-radial {
+  background:
+    radial-gradient(circle at 88% 88%, rgba(163, 230, 53, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 12% 14%, rgba(163, 230, 53, 0.16) 0%, transparent 42%),
+    radial-gradient(
+      circle at 50% 45%,
+      #ffffff 0%,
+      #ecfcf5 50%,
+      #acead6 82%,
+      #8ed4f3 94%,
+      #a8ea74 100%
+    );
+}
+
+.dark .stage-pastel-radial {
+  background:
+    radial-gradient(circle at 88% 88%, rgba(163, 230, 53, 0.14) 0%, transparent 44%),
+    radial-gradient(circle at 12% 14%, rgba(132, 204, 22, 0.12) 0%, transparent 42%),
+    radial-gradient(
+      circle at 50% 48%,
+      #52718a 0%,
+      #3f5b72 55%,
+      #2b4454 88%,
+      #223c3b 100%
+    );
+}
+
+/* Electron frameless window drag regions */
+.electron-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.electron-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Mobile & Tablet default (adaptive width, no fixed desktop dimensions) */
+.widget-viewport {
+  min-height: 100dvh;
+  width: 100%;
+  padding: 0.75rem;
+}
+
+.widget-shell {
+  width: min(100%, 272px);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+@media (min-width: 640px) {
+  .widget-viewport {
+    padding: 1.25rem;
+  }
+
+  .widget-shell {
+    width: min(100%, 290px);
+  }
+}
+
+/* Desktop compact widget (270 x 320) when pointer is mouse/trackpad */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .widget-shell {
+    width: 270px;
+    height: 320px;
+    min-height: 320px;
+  }
+}
+
+/* Resized desktop browser / PWA window (~270 x 320) fills window edge-to-edge without blank space */
+@media (max-width: 520px) and (hover: hover) and (pointer: fine) {
+  .widget-viewport {
+    padding: 0;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+
+  .widget-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border-width: 0;
+  }
+}
+
+/* Electron frameless transparent widget window (270 x 320) keeps rounded corners over transparent OS background */
+html.electron-widget .widget-viewport {
+  padding: 0;
+  background: transparent !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+
+html.electron-widget .widget-shell {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  height: 100vh;
+  border-radius: 1.25rem;
+  border-width: 1px;
+}
+
+@keyframes panda-breathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.015);
+  }
+}
+
+@keyframes panda-cheer {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) rotate(-3deg) scale(1.05);
+  }
+  50% {
+    transform: translateY(-2px) rotate(2deg) scale(1.01);
+  }
+  75% {
+    transform: translateY(-8px) rotate(3deg) scale(1.04);
+  }
+}
+
+@keyframes panda-wiggle {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+  75% {
+    transform: rotate(6deg) scale(1.04);
+  }
+}
+
+@keyframes panda-excited {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translateY(-8px) rotate(-2.5deg) scale(1.045);
+  }
+  45% {
+    transform: translateY(-1px) rotate(1.5deg) scale(1.01);
+  }
+  70% {
+    transform: translateY(-6px) rotate(2.5deg) scale(1.04);
+  }
+}
+
+@keyframes panda-anxious {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  20% {
+    transform: translateX(-1.5px) translateY(-1px);
+  }
+  40% {
+    transform: translateX(1.5px) translateY(0px);
+  }
+  60% {
+    transform: translateX(-1.5px) translateY(-1px);
+  }
+  80% {
+    transform: translateX(1.2px) translateY(0px);
+  }
+}
+
+@keyframes panda-sad {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(2.5px) scaleY(0.985);
+  }
+}
+
+@keyframes panda-sit {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.2deg);
+  }
+}
+
+@keyframes sweat-drop {
+  0% {
+    transform: translateY(-2px) scale(0.8);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(8px) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes tear-drop {
+  0% {
+    transform: translateY(0px) scale(0.85);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(10px) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes shades-glint {
+  0%, 78%, 100% {
+    transform: translateX(-18px);
+    opacity: 0;
+  }
+  84% {
+    opacity: 0.85;
+  }
+  94% {
+    transform: translateX(36px);
+    opacity: 0;
+  }
+}
+
+@keyframes float-zzz {
+  0% {
+    transform: translateY(4px) scale(0.85);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-14px) scale(1.08);
+    opacity: 0;
+  }
+}
+
+.animate-panda-breathe {
+  animation: panda-breathe 3.4s ease-in-out infinite;
+}
+
+.animate-panda-cheer {
+  animation: panda-cheer 0.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-panda-wiggle {
+  animation: panda-wiggle 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-panda-excited {
+  animation: panda-excited 0.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-panda-anxious {
+  animation: panda-anxious 1.6s ease-in-out infinite;
+}
+
+.animate-panda-sad {
+  animation: panda-sad 3.2s ease-in-out infinite;
+}
+
+.animate-panda-sit {
+  animation: panda-sit 3.8s ease-in-out infinite;
+}
+
+.animate-sweat-drop {
+  animation: sweat-drop 1.8s ease-in infinite;
+}
+
+.animate-tear-drop {
+  animation: tear-drop 2.2s ease-in infinite;
+}
+
+.animate-shades-glint {
+  animation: shades-glint 4.8s ease-in-out infinite;
+}
+
+.animate-float-zzz {
+  animation: float-zzz 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panda-breathe,
+  .animate-panda-cheer,
+  .animate-panda-wiggle,
+  .animate-panda-excited,
+  .animate-panda-anxious,
+  .animate-panda-sad,
+  .animate-panda-sit,
+  .animate-sweat-drop,
+  .animate-tear-drop,
+  .animate-shades-glint,
+  .animate-float-zzz {
+    animation: none !important;
+  }
+}
